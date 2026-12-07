@@ -11,11 +11,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 // Koneksi Database Localhost (XAMPP)
-$host = "127.0.0.1";
-$user = "root";
-$pass = "";
-$db   = "ai_caregiver_baru";
-$port = 3307;
+$host = "sql306.infinityfree.com";
+$user = "if0_43301020";
+$pass = "C7Cs9Cac8wD";
+$db   = "if0_43301020_ai_caregiver_patient_stroke";
+$port = 3306;
 
 $conn = new mysqli($host, $user, $pass, $db, $port);
 if ($conn->connect_error) { 
