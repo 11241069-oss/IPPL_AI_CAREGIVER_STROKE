@@ -189,7 +189,7 @@ const totalRecords = computed(() => {
 
 const fetchProfileData = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'get_profile', nama: profile.nama })
@@ -212,7 +212,7 @@ const fetchProfileData = async () => {
 
   // Cek status VIP
   try {
-    const resVip = await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+    const resVip = await fetch('/api/vip.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check', nama: profile.nama })
@@ -229,10 +229,10 @@ const fetchProfileData = async () => {
 const fetchActivityStats = async () => {
   try {
     const [resP, resO, resJ, resPr] = await Promise.all([
-      fetch('http://localhost/IPPL_STROKE/api/pasien.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/observasi.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/jurnal.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/progres.php').then(r => r.json())
+      fetch('/api/pasien.php').then(r => r.json()),
+      fetch('/api/observasi.php').then(r => r.json()),
+      fetch('/api/jurnal.php').then(r => r.json()),
+      fetch('/api/progres.php').then(r => r.json())
     ])
     if (resP.success) stats.patients = resP.data.length
     if (resO.success) stats.observations = resO.data.length
@@ -253,7 +253,7 @@ const simpanProfil = async () => {
 
   isSaving.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

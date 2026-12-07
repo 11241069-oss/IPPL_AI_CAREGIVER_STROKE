@@ -41,7 +41,7 @@ const users = ref([])
 
 const fetchUsers = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/admin.php')
+    const res = await fetch('/api/admin.php')
     const data = await res.json()
     if (data.success) users.value = data.data
   } catch (error) { console.error(error) }
@@ -54,7 +54,7 @@ const hapusUser = async (id) => {
   }
   if (!confirm("Yakin hapus akun ini?")) return
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/admin.php', {
+    const res = await fetch('/api/admin.php', {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
     })
     const result = await res.json()

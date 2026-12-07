@@ -14,13 +14,13 @@ const form = ref({
 const isLoading = ref(false)
 
 const fetchPatients = async () => {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/pasien.php')
+    const res = await fetch('/api/pasien.php')
     const result = await res.json()
     if (result.success) patients.value = result.data
 }
 
 const fetchProgress = async () => {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/progres.php')
+    const res = await fetch('/api/progres.php')
     const result = await res.json()
     if (result.success) progressList.value = result.data
 }
@@ -33,7 +33,7 @@ const simpanProgress = async () => {
     isLoading.value = true
     try {
         const payload = { ...form.value, id: editId.value }
-        const res = await fetch('http://localhost/IPPL_STROKE/api/progres.php', {
+        const res = await fetch('/api/progres.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -78,7 +78,7 @@ const resetForm = () => {
 const hapusProgress = async (id) => {
     if (!confirm("Yakin hapus catatan progres ini?")) return
     try {
-        const res = await fetch('http://localhost/IPPL_STROKE/api/progres.php', {
+        const res = await fetch('/api/progres.php', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id })

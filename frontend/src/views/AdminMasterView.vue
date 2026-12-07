@@ -69,7 +69,7 @@ const form = reactive({ kategori: '', nama: '', deskripsi: '' })
 // Ambil data dari API
 const fetchMasterData = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/master.php')
+    const res = await fetch('/api/master.php')
     const data = await res.json()
     if (data.success) masterData.value = data.data
   } catch (error) { console.error(error) }
@@ -78,7 +78,7 @@ const fetchMasterData = async () => {
 // Simpan data baru
 const simpanData = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/master.php', {
+    const res = await fetch('/api/master.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
     })
     const result = await res.json()
@@ -94,7 +94,7 @@ const simpanData = async () => {
 const hapusData = async (id) => {
   if (!confirm("Yakin hapus data ini?")) return
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/master.php', {
+    const res = await fetch('/api/master.php', {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
     })
     const result = await res.json()

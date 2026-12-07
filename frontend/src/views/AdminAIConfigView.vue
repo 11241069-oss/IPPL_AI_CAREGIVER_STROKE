@@ -38,7 +38,7 @@ const isSaving = ref(false)
 // Ambil prompt dari database
 const fetchPrompt = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/ai_config.php')
+    const res = await fetch('/api/ai_config.php')
     const data = await res.json()
     if (data.success) {
       prompt.value = data.prompt
@@ -50,7 +50,7 @@ const fetchPrompt = async () => {
 const simpanPrompt = async () => {
   isSaving.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/ai_config.php', {
+    const res = await fetch('/api/ai_config.php', {
       method: 'POST', 
       headers: { 'Content-Type': 'application/json' }, 
       body: JSON.stringify({ system_prompt: prompt.value })

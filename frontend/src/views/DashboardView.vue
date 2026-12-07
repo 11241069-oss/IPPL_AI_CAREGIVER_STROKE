@@ -19,10 +19,10 @@ const fetchStats = async (showSkeleton = true) => {
 
   try {
     const [resPasien, resObs, resJurnal, resProgres] = await Promise.all([
-      fetch('http://localhost/IPPL_STROKE/api/pasien.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/observasi.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/jurnal.php').then(r => r.json()),
-      fetch('http://localhost/IPPL_STROKE/api/progres.php').then(r => r.json())
+      fetch('/api/pasien.php').then(r => r.json()),
+      fetch('/api/observasi.php').then(r => r.json()),
+      fetch('/api/jurnal.php').then(r => r.json()),
+      fetch('/api/progres.php').then(r => r.json())
     ])
 
     if (resPasien.success) {

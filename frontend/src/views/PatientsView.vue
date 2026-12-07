@@ -9,7 +9,7 @@ const isLoading = ref(false)
 
 const fetchPatients = async () => {
     try {
-        const response = await fetch('http://localhost/IPPL_STROKE/api/pasien.php')
+        const response = await fetch('/api/pasien.php')
         const result = await response.json()
         if (result.success) patients.value = result.data
     } catch (error) { console.error(error) }
@@ -22,7 +22,7 @@ const simpanPasien = async () => {
     isLoading.value = true
     try {
         const payload = { ...form.value, id: editId.value } 
-        const response = await fetch('http://localhost/IPPL_STROKE/api/pasien.php', {
+        const response = await fetch('/api/pasien.php', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         })
         const result = await response.json()
@@ -59,7 +59,7 @@ const resetForm = () => {
 const hapusPasien = async (id) => {
     if (!confirm("Yakin hapus pasien ini?")) return
     try {
-        const response = await fetch('http://localhost/IPPL_STROKE/api/pasien.php', {
+        const response = await fetch('/api/pasien.php', {
             method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
         })
         const result = await response.json()

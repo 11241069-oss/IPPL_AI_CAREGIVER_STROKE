@@ -11,22 +11,22 @@ const recentPatients = ref([])
 
 const fetchStats = async () => {
     try {
-        const resPasien = await fetch('http://localhost/IPPL_STROKE/api/pasien.php')
+        const resPasien = await fetch('/api/pasien.php')
         const dataPasien = await resPasien.json()
         if (dataPasien.success) {
             stats.value.patients = dataPasien.data.length
             recentPatients.value = dataPasien.data.slice(0, 5)
         }
 
-        const resObs = await fetch('http://localhost/IPPL_STROKE/api/observasi.php')
+        const resObs = await fetch('/api/observasi.php')
         const dataObs = await resObs.json()
         if (dataObs.success) stats.value.observations = dataObs.data.length
 
-        const resJurnal = await fetch('http://localhost/IPPL_STROKE/api/jurnal.php')
+        const resJurnal = await fetch('/api/jurnal.php')
         const dataJurnal = await resJurnal.json()
         if (dataJurnal.success) stats.value.journals = dataJurnal.data.length
 
-        const resProgress = await fetch('http://localhost/IPPL_STROKE/api/progres.php')
+        const resProgress = await fetch('/api/progres.php')
         const dataProgress = await resProgress.json()
         if (dataProgress.success) stats.value.progress = dataProgress.data.length
 

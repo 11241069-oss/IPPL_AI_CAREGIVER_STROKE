@@ -52,7 +52,7 @@ const errorMsg2 = ref('')
 const checkAccount = async () => {
   error1.value = false
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check_question', nama: name.value })
     })
@@ -70,7 +70,7 @@ const checkAccount = async () => {
 const resetPassword = async () => {
   error2.value = false
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'reset_password', nama: name.value, jawaban: answer.value, password_baru: newPassword.value })
     })

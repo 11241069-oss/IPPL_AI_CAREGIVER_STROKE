@@ -42,7 +42,7 @@ const logs = ref([])
 
 const fetchLogs = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/logs.php')
+    const res = await fetch('/api/logs.php')
     const data = await res.json()
     if (data.success) logs.value = data.data
   } catch (error) { console.error(error) }

@@ -98,7 +98,7 @@ const form = reactive({ patient_name: '', tanggal: '', jam: '', keluhan: '' })
 
 const checkVip = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+    const res = await fetch('/api/vip.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'check', nama: userName })
     })
     const data = await res.json()
@@ -111,7 +111,7 @@ const checkVip = async () => {
 
 const fetchConsultations = async () => {
   try {
-    const res = await fetch(`http://localhost/IPPL_STROKE/api/consultation.php?user_name=${userName}`)
+    const res = await fetch(`/api/consultation.php?user_name=${userName}`)
     const data = await res.json()
     if (data.success) consultations.value = data.data
   } catch (error) { console.error(error) }
@@ -120,7 +120,7 @@ const fetchConsultations = async () => {
 const simpanBooking = async () => {
   isLoading.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/consultation.php', {
+    const res = await fetch('/api/consultation.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, user_name: userName })
     })
     const data = await res.json()
@@ -136,7 +136,7 @@ const simpanBooking = async () => {
 const selesaikanKonsultasi = async (id) => {
   if (!confirm("Tandai konsultasi ini sebagai Selesai?")) return
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/consultation.php', {
+    const res = await fetch('/api/consultation.php', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
     })
     const data = await res.json()

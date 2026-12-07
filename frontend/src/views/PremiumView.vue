@@ -65,7 +65,7 @@ const userName = localStorage.getItem('caregiverName') || 'Caregiver'
 
 const checkVip = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+    const res = await fetch('/api/vip.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check', nama: userName })
@@ -80,7 +80,7 @@ const checkVip = async () => {
 const upgradeVip = async () => {
   isLoading.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/payment.php', {
+    const res = await fetch('/api/payment.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nama: userName })
@@ -90,7 +90,7 @@ const upgradeVip = async () => {
     if (data.token) {
       window.snap.pay(data.token, {
         onSuccess: async function(result){
-          await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+          await fetch('/api/vip.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'upgrade', nama: userName })

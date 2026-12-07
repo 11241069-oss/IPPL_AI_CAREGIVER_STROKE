@@ -234,7 +234,7 @@ const handleLogin = async () => {
   loginState.value = 'loading'
 
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

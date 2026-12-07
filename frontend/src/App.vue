@@ -252,7 +252,7 @@ const cekPertanyaanKeamanan = async () => {
 
   forgotLoading.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -285,7 +285,7 @@ const prosesResetPassword = async () => {
 
   forgotLoading.value = true
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/auth.php', {
+    const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

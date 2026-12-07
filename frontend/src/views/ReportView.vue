@@ -70,7 +70,7 @@ const currentDate = new Date().toLocaleDateString('id-ID')
 
 const checkVip = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+    const res = await fetch('/api/vip.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check', nama: caregiverName })
@@ -85,7 +85,7 @@ const checkVip = async () => {
 
 const fetchPatients = async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/pasien.php')
+    const res = await fetch('/api/pasien.php')
     const data = await res.json()
     if (data.success) patients.value = data.data
   } catch (error) { console.error(error) }

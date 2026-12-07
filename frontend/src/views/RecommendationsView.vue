@@ -73,7 +73,7 @@ let recognition = null
 // Cek status VIP pas halaman dibuka
 onMounted(async () => {
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/vip.php', {
+    const res = await fetch('/api/vip.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check', nama: userName.value })
@@ -135,7 +135,7 @@ const kirimPesan = async () => {
   isLoading.value = true
 
   try {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/ai.php', {
+    const res = await fetch('/api/ai.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 

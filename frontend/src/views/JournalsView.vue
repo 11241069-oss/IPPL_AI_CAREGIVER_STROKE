@@ -5,15 +5,15 @@ const journals = ref([]); const patients = ref([]); const editId = ref(null); co
 const form = ref({ patient_id: '', tanggal: new Date().toISOString().split('T')[0], aktivitas: '', catatan: '' });
 const isLoading = ref(false)
 
-const fetchPatients = async () => { const res = await fetch('http://localhost/IPPL_STROKE/api/pasien.php'); const result = await res.json(); if (result.success) patients.value = result.data; }
-const fetchJournals = async () => { const res = await fetch('http://localhost/IPPL_STROKE/api/jurnal.php'); const result = await res.json(); if (result.success) journals.value = result.data; }
+const fetchPatients = async () => { const res = await fetch('/api/pasien.php'); const result = await res.json(); if (result.success) patients.value = result.data; }
+const fetchJournals = async () => { const res = await fetch('/api/jurnal.php'); const result = await res.json(); if (result.success) journals.value = result.data; }
 
 const simpanJurnal = async () => {
     if (!form.value.patient_id || !form.value.aktivitas) return alert("Wajib diisi!");
     isLoading.value = true
     try {
         const payload = { ...form.value, id: editId.value }
-        const res = await fetch('http://localhost/IPPL_STROKE/api/jurnal.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        const res = await fetch('/api/jurnal.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         const result = await res.json()
         if (result.success) { alert(result.message); resetForm(); fetchJournals(); } else { alert(result.message) }
     } catch (error) { alert(error.message) } finally { isLoading.value = false }
@@ -21,7 +21,7 @@ const simpanJurnal = async () => {
 const editJurnal = (j) => { editId.value = j.id; form.value.patient_id = j.patient_id; form.value.tanggal = j.tanggal; form.value.aktivitas = j.aktivitas; form.value.catatan = j.catatan; showForm.value = true; }
 const tambahBaru = () => { resetForm(); showForm.value = true; }
 const resetForm = () => { editId.value = null; form.value = { patient_id: '', tanggal: new Date().toISOString().split('T')[0], aktivitas: '', catatan: '' }; showForm.value = false; }
-const hapusJurnal = async (id) => { if (!confirm("Hapus?")) return; const res = await fetch('http://localhost/IPPL_STROKE/api/jurnal.php', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); const result = await res.json(); if (result.success) { alert("Dihapus"); fetchJournals(); } }
+const hapusJurnal = async (id) => { if (!confirm("Hapus?")) return; const res = await fetch('/api/jurnal.php', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); const result = await res.json(); if (result.success) { alert("Dihapus"); fetchJournals(); } }
 
 onMounted(() => { fetchPatients(); fetchJournals(); })
 </script>

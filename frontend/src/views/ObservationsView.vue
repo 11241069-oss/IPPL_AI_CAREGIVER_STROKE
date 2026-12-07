@@ -18,13 +18,13 @@ const form = ref({
 const isLoading = ref(false)
 
 const fetchPatients = async () => {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/pasien.php')
+    const res = await fetch('/api/pasien.php')
     const result = await res.json()
     if (result.success) patients.value = result.data
 }
 
 const fetchObservations = async () => {
-    const res = await fetch('http://localhost/IPPL_STROKE/api/observasi.php')
+    const res = await fetch('/api/observasi.php')
     const result = await res.json()
     if (result.success) observations.value = result.data
 }
@@ -37,7 +37,7 @@ const simpanObservasi = async () => {
     isLoading.value = true
     try {
         const payload = { ...form.value, id: editId.value }
-        const res = await fetch('http://localhost/IPPL_STROKE/api/observasi.php', {
+        const res = await fetch('/api/observasi.php', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         })
         const result = await res.json()
@@ -77,7 +77,7 @@ const resetForm = () => {
 const hapusObservasi = async (id) => {
     if (!confirm("Yakin hapus observasi ini?")) return
     try {
-        const res = await fetch('http://localhost/IPPL_STROKE/api/observasi.php', {
+        const res = await fetch('/api/observasi.php', {
             method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
         })
         const result = await res.json()
