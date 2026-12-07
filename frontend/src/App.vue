@@ -15,7 +15,14 @@
         class="app-layout"
         :class="{ 'sidebar-hidden': !isSidebarVisible }"
       >
-        <Sidebar @logout="handleLogout" />
+        <!-- Backdrop gelap otomatis untuk HP & Tablet -->
+        <div
+          v-if="isSidebarVisible"
+          class="sidebar-backdrop"
+          @click="isSidebarVisible = false"
+        ></div>
+
+        <Sidebar @logout="handleLogout" @click="handleSidebarClick" />
 
         <main class="main-area">
           <Navbar
@@ -125,7 +132,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Sidebar from '@/components/Sidebar.vue'
 import Navbar from '@/components/Navbar.vue'
@@ -136,7 +143,25 @@ const route = useRoute()
 
 const isLoggedIn = ref(false)
 const caregiverName = ref('Caregiver')
-const isSidebarVisible = ref(true)
+
+// Otomatis terbuka di Desktop (> 1024px) dan tertutup di HP/Tablet (<= 1024px)
+const isSidebarVisible = ref(window.innerWidth > 1024)
+let wasDesktop = window.innerWidth > 1024
+
+const handleResize = () => {
+  const isDesktop = window.innerWidth > 1024
+  if (isDesktop !== wasDesktop) {
+    isSidebarVisible.value = isDesktop
+    wasDesktop = isDesktop
+  }
+}
+
+// Tutup sidebar otomatis saat menu diklik di layar HP/Tablet
+const handleSidebarClick = (e) => {
+  if (window.innerWidth <= 1024 && e.target.closest('a, .logout-btn')) {
+    isSidebarVisible.value = false
+  }
+}
 
 // State Modal Lupa Password
 const showForgotModal = ref(false)
@@ -171,10 +196,18 @@ const checkLogin = () => {
 
 onMounted(() => {
   checkLogin()
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 watch(() => route.path, () => {
   checkLogin()
+  if (window.innerWidth <= 1024) {
+    isSidebarVisible.value = false
+  }
 })
 
 // Logout
@@ -577,6 +610,11 @@ body {
   cursor: pointer;
 }
 
+/* Backdrop disembunyikan di Desktop */
+.sidebar-backdrop {
+  display: none;
+}
+
 /* Transisi Sidebar Desktop */
 .sidebar {
   transition: width 0.3s ease, min-width 0.3s ease, flex-basis 0.3s ease, padding 0.3s ease, transform 0.3s ease;
@@ -606,14 +644,23 @@ body {
   }
 }
 
-/* Sidebar Mobile */
+/* Sidebar Mobile & Tablet */
 @media (max-width: 1024px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 90;
+  }
+
   .sidebar {
     position: fixed;
     z-index: 100;
     top: 0;
     bottom: 0;
     left: 0;
+    overflow-y: auto;
     transform: translateX(0);
     transition: transform 0.3s ease;
     box-shadow: var(--shadow);
