@@ -1,0 +1,18 @@
+:root {
+  /* Palet Warna Pilihan Kamu */
+  --color-primary: #172554;    /* blue-950 */
+  --color-secondary: #2563eb;  /* blue-600 */
+  --color-accent: #38bdf8;     /* sky-400 */
+  --color-accent-alt: #0ea5e9; /* sky-500 */
+  --color-bg: #f8fafc;         /* slate-50 */
+  --color-surface: #ffffff;    /* white */
+  --color-success: #059669;    /* emerald-600 */
+  --color-danger: #e11d48;     /* rose-600 */
+
+  /* Variabel Tambahan & Penyelaras Komponen Lama */
+  --purple: var(--color-secondary); /* Otomatis ubah grafik & tombol lama jadi #2563eb */
+  --text: #0f172a;                  /* slate-900 */
+  --muted: #64748b;                 /* slate-500 */
+  --border: #e2e8f0;                /* slate-200 */
+  --shadow: 0 4px 16px rgba(23, 37, 84, 0.06);
+}
