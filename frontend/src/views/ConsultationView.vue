@@ -7,7 +7,13 @@
       </div>
     </div>
 
-    <div v-if="!isVip" class="notice warning" style="text-align: center;">
+    <!-- Loading saat memeriksa status VIP -->
+    <div v-if="isCheckingVip" class="panel" style="text-align: center; padding: 40px;">
+      <p style="color: var(--muted);">Memeriksa status akses VIP...</p>
+    </div>
+
+    <!-- Notice Khusus VIP -->
+    <div v-else-if="!isVip" class="notice warning" style="text-align: center;">
       <strong>Akses Terbatas!</strong> Halaman ini hanya untuk member VIP. <router-link to="/premium">Upgrade sekarang</router-link>.
     </div>
 
@@ -88,40 +94,57 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 
-const isVip = ref(false)
+const userName = localStorage.getItem('caregiverName') || ''
+const vipCacheKey = `isVip_${userName}`
+
+const isVip = ref(localStorage.getItem(vipCacheKey) === 'true')
+const isCheckingVip = ref(!isVip.value)
 const isLoading = ref(false)
 const showForm = ref(false)
 const consultations = ref([])
-const userName = localStorage.getItem('caregiverName') || ''
 
 const form = reactive({ patient_name: '', tanggal: '', jam: '', keluhan: '' })
 
 const checkVip = async () => {
   try {
     const res = await fetch('/api/vip.php', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'check', nama: userName })
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'check', nama: userName })
     })
     const data = await res.json()
     if (data.success) {
-      isVip.value = data.is_premium === 1 || data.is_premium === '1'
-      if (isVip.value) fetchConsultations()
+      const status = data.is_premium === 1 || data.is_premium === '1'
+      isVip.value = status
+      localStorage.setItem(vipCacheKey, String(status))
+      if (status && consultations.value.length === 0) {
+        fetchConsultations()
+      }
     }
-  } catch (error) { console.error(error) }
+  } catch (error) {
+    console.error(error)
+  } finally {
+    isCheckingVip.value = false
+  }
 }
 
 const fetchConsultations = async () => {
   try {
-    const res = await fetch(`/api/consultation.php?user_name=${userName}`)
+    const res = await fetch(`/api/consultation.php?user_name=${encodeURIComponent(userName)}`)
     const data = await res.json()
     if (data.success) consultations.value = data.data
-  } catch (error) { console.error(error) }
+  } catch (error) {
+    console.error(error)
+  }
 }
 
 const simpanBooking = async () => {
   isLoading.value = true
   try {
     const res = await fetch('/api/consultation.php', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, user_name: userName })
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, user_name: userName })
     })
     const data = await res.json()
     if (data.success) {
@@ -129,23 +152,38 @@ const simpanBooking = async () => {
       showForm.value = false
       form.patient_name = ''; form.tanggal = ''; form.jam = ''; form.keluhan = ''
       fetchConsultations()
-    } else { alert("Gagal: " + data.message) }
-  } catch (error) { console.error(error) } finally { isLoading.value = false }
+    } else {
+      alert("Gagal: " + data.message)
+    }
+  } catch (error) {
+    console.error(error)
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const selesaikanKonsultasi = async (id) => {
   if (!confirm("Tandai konsultasi ini sebagai Selesai?")) return
   try {
     const res = await fetch('/api/consultation.php', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
     })
     const data = await res.json()
     if (data.success) {
       alert(data.message)
-      fetchConsultations() // Refresh tabel
-    } else { alert("Gagal: " + data.message) }
-  } catch (error) { console.error(error) }
+      fetchConsultations()
+    } else {
+      alert("Gagal: " + data.message)
+    }
+  } catch (error) {
+    console.error(error)
+  }
 }
 
-onMounted(() => checkVip())
+onMounted(() => {
+  if (isVip.value) fetchConsultations()
+  checkVip()
+})
 </script>

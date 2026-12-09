@@ -31,7 +31,13 @@
           />
 
           <div class="content">
-            <router-view></router-view>
+            <router-view v-slot="{ Component, route: currentRoute }">
+              <Transition name="page-fade" mode="out-in">
+                <KeepAlive :exclude="['ReportView', 'ConsultationView', 'PremiumView']" :max="6">
+                  <component :is="Component" :key="currentRoute.path" />
+                </KeepAlive>
+              </Transition>
+            </router-view>
           </div>
 
           <AppFooter />
@@ -212,6 +218,10 @@ watch(() => route.path, () => {
 
 // Logout
 const handleLogout = () => {
+  const currentName = localStorage.getItem('caregiverName')
+  if (currentName) {
+    localStorage.removeItem(`isVip_${currentName}`)
+  }
   localStorage.removeItem('isLoggedIn')
   localStorage.removeItem('caregiverName')
   localStorage.removeItem('role')
@@ -345,7 +355,7 @@ body {
 /* Transisi Halus antara Login/Register dan Dashboard */
 .app-switch-enter-active,
 .app-switch-leave-active {
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .app-switch-enter-from {
@@ -356,6 +366,23 @@ body {
 .app-switch-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+/* Transisi Halus Perpindahan Antar-Fitur */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  will-change: opacity, transform;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .app-layout {
@@ -369,7 +396,6 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  transition: all 0.3s ease;
 }
 
 .content {
@@ -617,7 +643,7 @@ body {
 
 /* Transisi Sidebar Desktop */
 .sidebar {
-  transition: width 0.3s ease, min-width 0.3s ease, flex-basis 0.3s ease, padding 0.3s ease, transform 0.3s ease;
+  transition: width 0.25s ease, min-width 0.25s ease, flex-basis 0.25s ease, padding 0.25s ease, transform 0.25s ease;
 }
 
 /* Sidebar Sticky & Toggle di Desktop */
@@ -662,7 +688,7 @@ body {
     left: 0;
     overflow-y: auto;
     transform: translateX(0);
-    transition: transform 0.3s ease;
+    transition: transform 0.25s ease;
     box-shadow: var(--shadow);
   }
 

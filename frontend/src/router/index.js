@@ -1,30 +1,51 @@
 import { createRouter, createWebHistory } from 'vue-router'
+
 import LoginView from '../views/LoginView.vue'
+import RegisterView from '../views/RegisterView.vue'
+import DashboardView from '../views/DashboardView.vue'
+import ProfileView from '../views/ProfileView.vue'
+import PatientsView from '../views/PatientsView.vue'
+import ObservationsView from '../views/ObservationsView.vue'
+import RecommendationsView from '../views/RecommendationsView.vue'
+import JournalsView from '../views/JournalsView.vue'
+import ProgressView from '../views/ProgressView.vue'
+
+// --- HALAMAN VIP, KONSULTASI, & LAPORAN ---
+import PremiumView from '../views/PremiumView.vue'
+import ConsultationView from '../views/ConsultationView.vue'
+import ReportView from '../views/ReportView.vue'
+
+// --- HALAMAN KHUSUS ADMIN ---
+import AdminDashboardView from '../views/AdminDashboardView.vue'
+import AdminCaregiversView from '../views/AdminCaregiversView.vue'
+import AdminLogsView from '../views/AdminLogsView.vue'
+import AdminMasterView from '../views/AdminMasterView.vue'
+import AdminAIConfigView from '../views/AdminAIConfigView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'login', component: LoginView },
-    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
-    { path: '/dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue') },
-    { path: '/profile', name: 'profile', component: () => import('../views/ProfileView.vue') },
-    { path: '/patients', name: 'patients', component: () => import('../views/PatientsView.vue') },
-    { path: '/observations', name: 'observations', component: () => import('../views/ObservationsView.vue') },
-    { path: '/recommendations', name: 'recommendations', component: () => import('../views/RecommendationsView.vue') },
-    { path: '/journals', name: 'journals', component: () => import('../views/JournalsView.vue') },
-    { path: '/progress', name: 'progress', component: () => import('../views/ProgressView.vue') },
+    { path: '/register', name: 'register', component: RegisterView },
+    { path: '/dashboard', name: 'dashboard', component: DashboardView },
+    { path: '/profile', name: 'profile', component: ProfileView },
+    { path: '/patients', name: 'patients', component: PatientsView },
+    { path: '/observations', name: 'observations', component: ObservationsView },
+    { path: '/recommendations', name: 'recommendations', component: RecommendationsView },
+    { path: '/journals', name: 'journals', component: JournalsView },
+    { path: '/progress', name: 'progress', component: ProgressView },
     
     // --- RUTE HALAMAN VIP, KONSULTASI, & LAPORAN ---
-    { path: '/premium', name: 'premium', component: () => import('../views/PremiumView.vue') },
-    { path: '/consultation', name: 'consultation', component: () => import('../views/ConsultationView.vue') },
-    { path: '/report', name: 'report', component: () => import('../views/ReportView.vue') },
+    { path: '/premium', name: 'premium', component: PremiumView },
+    { path: '/consultation', name: 'consultation', component: ConsultationView },
+    { path: '/report', name: 'report', component: ReportView },
     
     // --- RUTE KHUSUS ADMIN (5 Use Case) ---
-    { path: '/admin', name: 'admin-dashboard', component: () => import('../views/AdminDashboardView.vue') },
-    { path: '/admin/caregivers', name: 'admin-caregivers', component: () => import('../views/AdminCaregiversView.vue') },
-    { path: '/admin/logs', name: 'admin-logs', component: () => import('../views/AdminLogsView.vue') },
-    { path: '/admin/master', name: 'admin-master', component: () => import('../views/AdminMasterView.vue') },
-    { path: '/admin/ai', name: 'admin-ai', component: () => import('../views/AdminAIConfigView.vue') },
+    { path: '/admin', name: 'admin-dashboard', component: AdminDashboardView },
+    { path: '/admin/caregivers', name: 'admin-caregivers', component: AdminCaregiversView },
+    { path: '/admin/logs', name: 'admin-logs', component: AdminLogsView },
+    { path: '/admin/master', name: 'admin-master', component: AdminMasterView },
+    { path: '/admin/ai', name: 'admin-ai', component: AdminAIConfigView },
     
     { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
   ]

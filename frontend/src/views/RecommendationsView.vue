@@ -135,7 +135,7 @@ const kirimPesan = async () => {
   isLoading.value = true
 
   try {
-    const res = await fetch('/api/ai.php', {
+    const res = await fetch('https://ippl-ai-caregiver-stroke-frontend-b.vercel.app/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -146,12 +146,13 @@ const kirimPesan = async () => {
     
     const data = await res.json()
     
-    if (data.success) {
-      chatHistory.value.push({ role: 'ai', content: data.reply })
+    if (res.ok && data.success) {
+      chatHistory.value.push({ role: 'ai', content: data.reply || data.message || '' })
     } else {
-      chatHistory.value.push({ role: 'ai', content: data.message })
+      chatHistory.value.push({ role: 'ai', content: data.message || data.error || 'Terjadi kesalahan saat memproses respons AI.' })
     }
   } catch (error) {
+    console.error(error)
     chatHistory.value.push({ role: 'ai', content: "Gagal terhubung ke server AI." })
   } finally {
     isLoading.value = false
