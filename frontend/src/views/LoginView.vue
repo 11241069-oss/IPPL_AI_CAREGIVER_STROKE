@@ -236,6 +236,7 @@ const handleLogin = async () => {
   try {
     const res = await fetch('/api/auth.php', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'login',
@@ -243,7 +244,18 @@ const handleLogin = async () => {
         password: password.value
       })
     })
-    const result = await res.json()
+
+    const rawText = await res.text()
+    let result
+    try {
+      result = JSON.parse(rawText)
+    } catch {
+      loginState.value = 'idle'
+      error.password = true
+      error.passwordMsg = 'Server sedang memverifikasi koneksi. Silakan muat ulang halaman lalu coba masuk lagi.'
+      triggerShake(passwordInputRef)
+      return
+    }
 
     if (result.success) {
       loginState.value = 'success'
@@ -270,7 +282,7 @@ const handleLogin = async () => {
   } catch (err) {
     loginState.value = 'idle'
     error.password = true
-    error.passwordMsg = 'Gagal terhubung ke server lokal. Pastikan Apache & MySQL aktif.'
+    error.passwordMsg = 'Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.'
     triggerShake(passwordInputRef)
   }
 }

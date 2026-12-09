@@ -1,16 +1,26 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import tailwindcss from '@tailwindcss/vite' // <-- TAMBAHKAN INI
 
 export default defineConfig({
   plugins: [
     vue(),
-    tailwindcss(), // <-- TAMBAHKAN INI
   ],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@': fileURLToPath(new URL('./src', import.meta.url))
+    },
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost/IPPL_STROKE',
+        changeOrigin: true,
+      },
+      '/IPPL_STROKE': {
+        target: 'http://localhost',
+        changeOrigin: true,
+      },
     },
   },
 })

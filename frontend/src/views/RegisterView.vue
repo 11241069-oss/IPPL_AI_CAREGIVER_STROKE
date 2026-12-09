@@ -344,6 +344,7 @@ const handleRegister = async () => {
   try {
     const res = await fetch('/api/auth.php', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'register',
@@ -353,7 +354,17 @@ const handleRegister = async () => {
         jawaban: answer.value.trim()
       })
     })
-    const result = await res.json()
+
+    const rawText = await res.text()
+    let result
+    try {
+      result = JSON.parse(rawText)
+    } catch {
+      regState.value = 'idle'
+      errors.general = 'Server sedang memverifikasi koneksi. Silakan muat ulang halaman lalu coba daftar lagi.'
+      triggerShake()
+      return
+    }
 
     if (result.success) {
       regState.value = 'success'
@@ -367,7 +378,7 @@ const handleRegister = async () => {
     }
   } catch (err) {
     regState.value = 'idle'
-    errors.general = 'Gagal terhubung ke server lokal. Pastikan Apache & MySQL aktif.'
+    errors.general = 'Gagal terhubung ke server. Pastikan koneksi internet aktif lalu coba lagi.'
     triggerShake()
   }
 }
