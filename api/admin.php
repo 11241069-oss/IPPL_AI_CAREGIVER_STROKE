@@ -1,4 +1,6 @@
 <?php
+mysqli_report(MYSQLI_REPORT_OFF);
+
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, DELETE, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
@@ -9,23 +11,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-// Koneksi Database Localhost (XAMPP)
-$host = "127.0.0.1";
-$user = "root";
-$pass = "";
-$db   = "ai_caregiver_baru";
-$port = 3307;
+// Koneksi Database InfinityFree
+$host = "sql306.infinityfree.com";
+$user = "if0_43301020";
+$pass = "C7Cs9Cac8wD";
+$db   = "if0_43301020_ai_caregiver_patient_stroke";
 
-$conn = new mysqli($host, $user, $pass, $db, $port);
+$conn = new mysqli($host, $user, $pass, $db);
 if ($conn->connect_error) {
     http_response_code(500);
-    die(json_encode(["success" => false, "message" => "Koneksi Gagal"]));
+    die(json_encode([
+        "success" => false,
+        "message" => "Koneksi database gagal: " . $conn->connect_error
+    ]));
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Ambil data semua user
 if ($method === 'GET') {
+    $action = $_GET['action'] ?? '';
+
+    // 1. Statistik ringkasan untuk Dashboard Admin
+    if ($action === 'stats') {
+        $totalCaregivers = 0;
+        $totalPatients = 0;
+        $totalLogsToday = 0;
+
+        $resCaregiver = $conn->query("SELECT COUNT(*) AS total FROM users WHERE role IS NULL OR role != 'admin'");
+        if ($resCaregiver && $row = $resCaregiver->fetch_assoc()) {
+            $totalCaregivers = (int)$row['total'];
+        }
+
+        $resPatient = $conn->query("SELECT COUNT(*) AS total FROM patients");
+        if ($resPatient && $row = $resPatient->fetch_assoc()) {
+            $totalPatients = (int)$row['total'];
+        }
+
+        $resLogs = $conn->query("SELECT COUNT(*) AS total FROM logs WHERE DATE(waktu) = CURDATE() OR waktu LIKE CONCAT(DATE_FORMAT(CURDATE(), '%d/%m/%Y'), '%')");
+        if ($resLogs && $row = $resLogs->fetch_assoc()) {
+            $totalLogsToday = (int)$row['total'];
+        }
+
+        echo json_encode([
+            "success" => true,
+            "stats" => [
+                "total_caregivers" => $totalCaregivers,
+                "total_patients" => $totalPatients,
+                "logs_today" => $totalLogsToday
+            ]
+        ]);
+        exit();
+    }
+
+    // 2. Data semua user untuk halaman Kelola Caregiver
     $result = $conn->query("SELECT id, nama, role, pertanyaan_keamanan FROM users ORDER BY id DESC");
     $data = [];
     if ($result) {
