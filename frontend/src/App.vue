@@ -345,8 +345,11 @@ const prosesResetPassword = async () => {
   --shadow: 0 4px 16px rgba(23, 37, 84, 0.06);
 }
 
+html,
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   font-family: Arial, Helvetica, sans-serif;
   background: var(--color-bg);
   color: var(--text);
@@ -389,11 +392,15 @@ body {
   min-height: 100vh;
   display: flex;
   width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 .main-area {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -405,6 +412,7 @@ body {
   width: 100%;
   flex: 1;
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 /* Override Warna Ungu & Kuning Notice ke Palet Biru */
@@ -698,6 +706,76 @@ body {
 
   .mobile-menu {
     display: inline-block !important;
+  }
+}
+
+/* Responsif Global Layar HP & Tablet (<= 768px) */
+@media (max-width: 768px) {
+  .content {
+    padding: 14px 12px;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .panel {
+    padding: 16px 14px;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  /* Mencegah flex/grid item & bubble chat meluber keluar layar HP */
+  .content > div,
+  .content section,
+  .content article,
+  .panel > div,
+  .message,
+  .bubble {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  /* Semua tabel (termasuk tabel jawaban AI) otomatis bisa digeser ke samping */
+  .content table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin: 10px 0;
+  }
+
+  .content th,
+  .content td {
+    padding: 8px 10px;
+    min-width: 115px;
+    word-break: break-word;
+  }
+
+  .content pre,
+  .content code {
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  /* Rapikan input & tombol di layar kecil agar tidak terpotong */
+  .content input,
+  .content select,
+  .content textarea {
+    min-width: 0 !important;
+    max-width: 100%;
+    font-size: 14px;
+    box-sizing: border-box;
+  }
+
+  .content form button {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }
 </style>
