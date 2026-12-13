@@ -81,10 +81,8 @@ IPPL_STROKE/
 
 ## ⚙️ Cara Menjalankan Secara Lokal
 
-1. **Clone repositori ini:**
-   ```bash
-   git clone https://github.com/11241069-oss/IPPL_AI_CAREGIVER_STROKE
-   ```
+1. **LINK WEBSITE:**
+   ```bash (https://aicaregiver-naila.freehosting.dev/)   ```
 2. **Setup Backend & Database:**
    - Pindahkan folder proyek ke direktori `htdocs` (jika menggunakan XAMPP).
    - Aktifkan layanan **Apache** dan **MySQL** di XAMPP Control Panel.
