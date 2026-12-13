@@ -1,200 +1,318 @@
 <script setup>
-import { ref, onMounted, onUnmounted, onActivated, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 
-const caregiverName = ref(localStorage.getItem('caregiverName') || 'Caregiver')
+const patients = ref([])
 const isLoading = ref(true)
-const stats = ref({ patients: 0, observations: 0, journals: 0, progress: 0 })
-const recentPatients = ref([])
+const errorMessage = ref('')
+const searchQuery = ref('')
 
-const totalData = computed(() => {
-  return stats.value.patients + stats.value.observations + stats.value.journals + stats.value.progress
+// Daftar gejala standar (sama seperti dropdown di Observasi)
+const defaultGejalaList = [
+  'Senyum Tidak Simetris',
+  'Gerak Melemah',
+  'Bicara Pelo',
+  'Kebas/Baal',
+  'Pandangan Kabur',
+  'Sakit Kepala Hebat',
+  'Gangguan Menelan'
+]
+const gejalaList = ref([...defaultGejalaList])
+
+// State Form Tambah / Edit
+const showForm = ref(false)
+const isEditing = ref(false)
+const isSubmitting = ref(false)
+const form = ref({
+  id: null,
+  nama: '',
+  usia: '',
+  kondisi: '',
+  status: 'Dalam Pemulihan'
 })
 
-const syncCaregiverName = () => {
-  caregiverName.value = localStorage.getItem('caregiverName') || 'Caregiver'
-}
+// Pastikan data pasien lama tetap tampil di dropdown saat mode Edit
+const availableGejala = computed(() => {
+  const list = [...gejalaList.value]
+  if (form.value.kondisi && !list.includes(form.value.kondisi)) {
+    list.unshift(form.value.kondisi)
+  }
+  return list
+})
 
-const safeFetchJson = async (url) => {
+const filteredPatients = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return patients.value
+  return patients.value.filter(
+    (p) =>
+      (p.nama && p.nama.toLowerCase().includes(q)) ||
+      (p.kondisi && p.kondisi.toLowerCase().includes(q)) ||
+      (p.status && p.status.toLowerCase().includes(q))
+  )
+})
+
+const fetchMasterGejala = async () => {
   try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    return await res.json()
-  } catch (err) {
-    console.error(`Gagal memuat ${url}:`, err)
-    return null
+    const res = await fetch('/api/master.php')
+    const data = await res.json()
+    const items = Array.isArray(data?.data) ? data.data : Array.isArray(data?.gejala) ? data.gejala : []
+    const mapped = items
+      .map((item) => (typeof item === 'string' ? item : item.nama_gejala || item.gejala || item.nama))
+      .filter(Boolean)
+    if (mapped.length > 0) {
+      gejalaList.value = mapped
+    }
+  } catch {
+    // Tetap gunakan defaultGejalaList jika master.php tidak dipakai
   }
 }
 
-const fetchStats = async (showSkeleton = true) => {
-  if (showSkeleton) isLoading.value = true
-
+const fetchPatients = async () => {
+  isLoading.value = true
+  errorMessage.value = ''
   try {
-    const [resPasien, resObs, resJurnal, resProgres] = await Promise.all([
-      safeFetchJson('/api/pasien.php'),
-      safeFetchJson('/api/observasi.php'),
-      safeFetchJson('/api/jurnal.php'),
-      safeFetchJson('/api/progres.php')
-    ])
+    const res = await fetch('/api/pasien.php')
+    const text = await res.text()
+    let data
+    try {
+      data = JSON.parse(text)
+    } catch {
+      throw new Error('Server belum mengembalikan data JSON. Silakan muat ulang halaman.')
+    }
 
-    const pasienList = Array.isArray(resPasien?.data) ? resPasien.data : []
-    const obsList = Array.isArray(resObs?.data) ? resObs.data : []
-    const jurnalList = Array.isArray(resJurnal?.data) ? resJurnal.data : []
-    const progresList = Array.isArray(resProgres?.data) ? resProgres.data : []
-
-    stats.value.patients = pasienList.length
-    recentPatients.value = pasienList.slice(0, 5)
-    stats.value.observations = obsList.length
-    stats.value.journals = jurnalList.length
-    stats.value.progress = progresList.length
-  } catch (error) {
-    console.error('Gagal mengambil data:', error)
+    if (data.success && Array.isArray(data.data)) {
+      patients.value = data.data
+    } else {
+      throw new Error(data.message || 'Gagal memuat daftar pasien.')
+    }
+  } catch (err) {
+    console.error('Error fetchPatients:', err)
+    errorMessage.value = err.message || 'Gagal terhubung ke server.'
   } finally {
     isLoading.value = false
   }
 }
 
+const openAddForm = () => {
+  isEditing.value = false
+  form.value = {
+    id: null,
+    nama: '',
+    usia: '',
+    kondisi: '',
+    status: 'Dalam Pemulihan'
+  }
+  showForm.value = true
+}
+
+const openEditForm = (patient) => {
+  isEditing.value = true
+  form.value = {
+    id: patient.id,
+    nama: patient.nama,
+    usia: patient.usia,
+    kondisi: patient.kondisi || '',
+    status: patient.status || 'Dalam Pemulihan'
+  }
+  showForm.value = true
+}
+
+const closeForm = () => {
+  showForm.value = false
+  isEditing.value = false
+}
+
+const savePatient = async () => {
+  if (!form.value.nama.trim() || !form.value.usia || !form.value.kondisi) {
+    alert('Nama, usia, dan gejala utama pasien wajib diisi.')
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    const res = await fetch('/api/pasien.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: form.value.id,
+        nama: form.value.nama.trim(),
+        usia: Number(form.value.usia),
+        kondisi: form.value.kondisi,
+        status: form.value.status
+      })
+    })
+    const result = await res.json()
+    if (result.success) {
+      closeForm()
+      await fetchPatients()
+    } else {
+      alert(result.message || 'Gagal menyimpan data pasien.')
+    }
+  } catch (err) {
+    console.error('Error savePatient:', err)
+    alert('Terjadi kesalahan jaringan saat menyimpan pasien.')
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const deletePatient = async (patient) => {
+  if (!confirm(`Yakin ingin menghapus data pasien "${patient.nama}"?`)) return
+
+  try {
+    const res = await fetch('/api/pasien.php', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: patient.id })
+    })
+    const result = await res.json()
+    if (result.success) {
+      await fetchPatients()
+    } else {
+      alert(result.message || 'Gagal menghapus pasien.')
+    }
+  } catch (err) {
+    console.error('Error deletePatient:', err)
+    alert('Terjadi kesalahan jaringan saat menghapus pasien.')
+  }
+}
+
 onMounted(() => {
-  syncCaregiverName()
-  window.addEventListener('profile-updated', syncCaregiverName)
-  fetchStats(true)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('profile-updated', syncCaregiverName)
-})
-
-onActivated(() => {
-  syncCaregiverName()
-  fetchStats(false)
+  fetchMasterGejala()
+  fetchPatients()
 })
 </script>
 
 <template>
   <div>
-    <!-- Sapaan Personal dengan Nama User -->
-    <div class="page-heading">
+    <!-- Header Halaman -->
+    <div class="page-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
       <div>
-        <h1 style="display: flex; align-items: center; gap: 10px;">
-          <span>Halo, <span>{{ caregiverName }}</span>!</span>
-          <img
-            src="/wave.png"
-            alt="Wave"
-            style="width: 30px; height: 30px; object-fit: contain; display: inline-block;"
-          />
-        </h1>
-        <p>Mari pantau perkembangan dan kondisi harian pasien hari ini.</p>
+        <h1>Data Pasien</h1>
+        <p>Kelola daftar pasien stroke yang sedang dalam pemantauan harian.</p>
       </div>
+      <button class="btn btn-primary" @click="openAddForm">
+        + Tambah Pasien
+      </button>
     </div>
 
-    <!-- KARTU STATISTIK (Skeleton saat Loading) -->
-    <div v-if="isLoading" class="stats-grid">
-      <div v-for="n in 4" :key="n" class="stat-card">
-        <div class="skeleton skel-icon"></div>
-        <div class="skeleton skel-label"></div>
-        <div class="skeleton skel-number"></div>
-      </div>
-    </div>
-
-    <div v-else class="stats-grid fade-in-content">
-      <div class="stat-card">
-        <img src="/total_pasien.png" alt="Total Pasien" width="32" height="32" style="margin-bottom: 8px;" />
-        <div class="stat-label">Total Pasien</div>
-        <div class="stat-number">{{ stats.patients }}</div>
-      </div>
-      <div class="stat-card">
-        <img src="/observasi.png" alt="Total Observasi" width="32" height="32" style="margin-bottom: 8px;" />
-        <div class="stat-label">Total Observasi</div>
-        <div class="stat-number">{{ stats.observations }}</div>
-      </div>
-      <div class="stat-card">
-        <img src="/journal.png" alt="Jurnal Harian" width="32" height="32" style="margin-bottom: 8px;" />
-        <div class="stat-label">Jurnal Harian</div>
-        <div class="stat-number">{{ stats.journals }}</div>
-      </div>
-      <div class="stat-card">
-        <img src="/progress.png" alt="Catatan Progres" width="32" height="32" style="margin-bottom: 8px;" />
-        <div class="stat-label">Catatan Progres</div>
-        <div class="stat-number">{{ stats.progress }}</div>
-      </div>
-    </div>
-
-    <!-- PANEL BAWAH (Skeleton saat Loading) -->
-    <div v-if="isLoading" class="dashboard-grid">
-      <div class="panel">
-        <div class="panel-heading" style="display:flex; justify-content:space-between; align-items:center;">
-          <div class="skeleton skel-title"></div>
-          <div class="skeleton skel-btn"></div>
-        </div>
-        <div v-for="n in 3" :key="n" class="skel-row-card">
-          <div class="skeleton skel-row-title"></div>
-          <div class="skeleton skel-row-sub"></div>
-        </div>
+    <!-- Form Tambah / Edit Pasien -->
+    <div v-if="showForm" class="panel fade-in-content" style="margin-bottom: 20px;">
+      <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3>{{ isEditing ? 'Edit Data Pasien' : 'Tambah Pasien Baru' }}</h3>
+        <button type="button" class="btn-icon-close" @click="closeForm" title="Tutup">✕</button>
       </div>
 
-      <div class="panel" style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
-        <div class="skeleton skel-title" style="align-self: flex-start; margin-bottom: 22px;"></div>
-        <div class="skeleton skel-donut"></div>
-        <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
-          <div v-for="n in 4" :key="n" style="display: flex; justify-content: space-between;">
-            <div class="skeleton skel-line-sm"></div>
-            <div class="skeleton skel-line-xs"></div>
+      <form @submit.prevent="savePatient" class="patient-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="namaPasien">Nama Lengkap Pasien *</label>
+            <input
+              id="namaPasien"
+              v-model="form.nama"
+              type="text"
+              placeholder="Contoh: Supriyanto"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="usiaPasien">Usia (Tahun) *</label>
+            <input
+              id="usiaPasien"
+              v-model="form.usia"
+              type="number"
+              min="1"
+              max="130"
+              placeholder="Contoh: 70"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="kondisiPasien">Kondisi / Gejala Utama *</label>
+            <select id="kondisiPasien" v-model="form.kondisi" required>
+              <option value="" disabled>Pilih gejala...</option>
+              <option v-for="gejala in availableGejala" :key="gejala" :value="gejala">
+                {{ gejala }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="statusPasien">Status Perawatan</label>
+            <select id="statusPasien" v-model="form.status">
+              <option value="Dalam Pemulihan">Dalam Pemulihan</option>
+              <option value="Rawat Jalan">Rawat Jalan</option>
+              <option value="Stabil">Stabil</option>
+              <option value="Perlu Perhatian">Perlu Perhatian</option>
+            </select>
           </div>
         </div>
-      </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+          <button type="button" class="btn btn-secondary" @click="closeForm" :disabled="isSubmitting">
+            Batal
+          </button>
+          <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Menyimpan...' : (isEditing ? 'Simpan Perubahan' : 'Simpan Pasien') }}
+          </button>
+        </div>
+      </form>
     </div>
 
-    <div v-else class="dashboard-grid fade-in-content" :style="{ '--total-data': totalData }">
-      <div class="panel">
-        <div class="panel-heading" style="display:flex; justify-content:space-between;">
-          <h3>Pasien Terdaftar</h3>
-          <router-link to="/patients" class="btn btn-small">Lihat semua</router-link>
-        </div>
-        <div v-if="recentPatients.length === 0" class="empty" style="text-align:center; color:var(--muted);">
-          Belum ada pasien terdaftar.
-        </div>
-        <div v-else>
-          <div
-            v-for="p in recentPatients"
-            :key="p.id"
-            class="record-item"
-            style="padding:13px; border:1px solid var(--border); border-radius:11px; margin-bottom:10px;"
-          >
-            <strong>{{ p.nama }}</strong><br />
-            <small style="color:var(--muted);">{{ p.usia }} tahun · {{ p.kondisi }}</small>
-          </div>
-        </div>
+    <!-- Panel Daftar Pasien -->
+    <div class="panel">
+      <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+        <h3>Daftar Pasien ({{ patients.length }})</h3>
+        <input
+          v-model="searchQuery"
+          type="text"
+          class="search-input"
+          placeholder="Cari nama atau gejala..."
+        />
       </div>
 
-      <div class="panel" style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
-        <h3 style="margin-bottom: 20px; align-self: flex-start;">Ringkasan Data</h3>
+      <!-- Loading -->
+      <div v-if="isLoading" style="text-align: center; padding: 30px; color: var(--muted);">
+        Memuat data pasien...
+      </div>
 
+      <!-- Error -->
+      <div v-else-if="errorMessage" style="text-align: center; padding: 24px; color: #dc2626;">
+        <p style="margin-bottom: 12px;">{{ errorMessage }}</p>
+        <button class="btn btn-small" @click="fetchPatients">Coba Lagi</button>
+      </div>
+
+      <!-- Kosong -->
+      <div v-else-if="filteredPatients.length === 0" class="empty" style="text-align: center; padding: 36px 16px; color: var(--muted);">
+        <p style="margin-bottom: 12px;">
+          {{ searchQuery ? 'Tidak ada pasien yang cocok dengan pencarian.' : 'Belum ada pasien terdaftar.' }}
+        </p>
+        <button v-if="!searchQuery" class="btn btn-primary" @click="openAddForm">
+          + Tambah Pasien Pertama
+        </button>
+      </div>
+
+      <!-- List Pasien -->
+      <div v-else class="patient-list fade-in-content">
         <div
-          style="position: relative; width: 150px; height: 150px; border-radius: 50%; background: conic-gradient(var(--purple) 0% calc(var(--total-data) * 5%), #e5e7eb 0%); display: flex; align-items: center; justify-content: center; margin-bottom: 20px;"
+          v-for="p in filteredPatients"
+          :key="p.id"
+          class="record-item patient-card"
         >
-          <div
-            style="width: 110px; height: 110px; background: white; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;"
-          >
-            <span style="font-size: 24px; font-weight: bold; color: var(--text);">{{ totalData }}</span>
-            <span style="font-size: 11px; color: var(--muted);">Total Data</span>
+          <div class="patient-info">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <strong style="font-size: 16px; color: var(--text);">{{ p.nama }}</strong>
+              <span class="status-badge">{{ p.status || 'Dalam Pemulihan' }}</span>
+            </div>
+            <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--muted);">
+              {{ p.usia }} tahun · {{ p.kondisi }}
+            </p>
           </div>
-        </div>
 
-        <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
-          <div style="display: flex; justify-content: space-between; font-size: 13px;">
-            <span style="color: var(--muted);">Total Pasien</span>
-            <strong>{{ stats.patients }}</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-size: 13px;">
-            <span style="color: var(--muted);">Total Observasi</span>
-            <strong>{{ stats.observations }}</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-size: 13px;">
-            <span style="color: var(--muted);">Jurnal Harian</span>
-            <strong>{{ stats.journals }}</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-size: 13px;">
-            <span style="color: var(--muted);">Catatan Progres</span>
-            <strong>{{ stats.progress }}</strong>
+          <div class="patient-actions">
+            <button class="btn btn-small btn-edit" @click="openEditForm(p)">Edit</button>
+            <button class="btn btn-small btn-delete" @click="deletePatient(p)">Hapus</button>
           </div>
         </div>
       </div>
@@ -203,85 +321,141 @@ onActivated(() => {
 </template>
 
 <style scoped>
-/* Animasi Shimmer Skeleton Loading */
-.skeleton {
-  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite linear;
-  border-radius: 8px;
-}
-
-.skel-icon {
-  width: 34px;
-  height: 34px;
+.btn-primary {
+  background: var(--purple, #2563eb);
+  color: #ffffff;
+  border: none;
+  padding: 10px 18px;
   border-radius: 10px;
-  margin-bottom: 10px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.skel-label {
-  width: 55%;
-  height: 13px;
-  margin-bottom: 10px;
+.btn-primary:hover {
+  opacity: 0.92;
 }
 
-.skel-number {
-  width: 36%;
-  height: 28px;
-}
-
-.skel-title {
-  width: 140px;
-  height: 20px;
-}
-
-.skel-btn {
-  width: 82px;
-  height: 28px;
-  border-radius: 8px;
-}
-
-.skel-row-card {
-  padding: 13px;
+.btn-secondary {
+  background: #f1f5f9;
+  color: var(--text, #1e293b);
   border: 1px solid var(--border, #e2e8f0);
-  border-radius: 11px;
-  margin-bottom: 10px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.skel-row-title {
-  width: 48%;
-  height: 15px;
-  margin-bottom: 8px;
+.btn-icon-close {
+  background: transparent;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--muted, #64748b);
 }
 
-.skel-row-sub {
-  width: 72%;
-  height: 12px;
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.skel-donut {
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  margin-bottom: 22px;
+@media (max-width: 768px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-.skel-line-sm {
-  width: 42%;
-  height: 13px;
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.skel-line-xs {
-  width: 24px;
-  height: 13px;
+.form-group label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text, #0f172a);
+}
+
+.form-group input,
+.form-group select,
+.search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14.5px;
+  color: #0f172a;
+  outline: none;
+  background-color: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.search-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.search-input {
+  width: auto;
+  min-width: 240px;
+}
+
+.patient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.patient-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.status-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--purple, #2563eb);
+}
+
+.patient-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-edit {
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-delete {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .fade-in-content {
-  animation: fadeIn 0.28s ease-out;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  animation: fadeIn 0.25s ease-out;
 }
 
 @keyframes fadeIn {
