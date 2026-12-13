@@ -83,7 +83,7 @@ IPPL_STROKE/
 
 1. **Clone repositori ini:**
    ```bash
-   git clone [https://github.com/username-kamu/IPPL_STROKE.git](https://github.com/username-kamu/IPPL_STROKE.git)
+   git clone https://github.com/11241069-oss/IPPL_AI_CAREGIVER_STROKE
    ```
 2. **Setup Backend & Database:**
    - Pindahkan folder proyek ke direktori `htdocs` (jika menggunakan XAMPP).
