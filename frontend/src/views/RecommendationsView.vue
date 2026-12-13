@@ -51,7 +51,7 @@
         </div>
       </div>
 
-      <!-- Notifikasi Error / Info Mikrofon -->
+      <!-- Notifikasi Error / Info Mikrofon & Audio -->
       <div v-if="voiceNotice" class="voice-notice">
         <span>{{ voiceNotice }}</span>
         <button type="button" class="voice-notice-close" @click="voiceNotice = ''">✕</button>
@@ -147,17 +147,19 @@ const inputRef = ref(null)
 const isVip = ref(false)
 const userName = ref(localStorage.getItem('caregiverName') || '')
 
-// State Voice Note (VN) ala WhatsApp
+// State Voice Note (VN) ala WhatsApp & Text-to-Speech
 const isRecording = ref(false)
 const finalTranscript = ref('')
 const interimTranscript = ref('')
 const recordingSeconds = ref(0)
 const voiceNotice = ref('')
 const speakingIndex = ref(null)
+const availableVoices = ref([])
 
 let recognition = null
 let timerInterval = null
 let manualStop = false
+let speechSessionId = 0
 
 const liveSpeechText = computed(() => {
   return `${finalTranscript.value} ${interimTranscript.value}`.trim()
@@ -191,7 +193,19 @@ const stopTimer = () => {
   }
 }
 
+const muatDaftarSuara = () => {
+  if ('speechSynthesis' in window) {
+    availableVoices.value = window.speechSynthesis.getVoices()
+  }
+}
+
 onMounted(async () => {
+  // Muat daftar suara TTS browser/Windows
+  if ('speechSynthesis' in window) {
+    muatDaftarSuara()
+    window.speechSynthesis.onvoiceschanged = muatDaftarSuara
+  }
+
   try {
     const res = await fetch('/api/vip.php', {
       method: 'POST',
@@ -237,7 +251,6 @@ onMounted(async () => {
       }
     }
 
-    // Jika browser HP menghentikan engine otomatis saat hening lama padahal user belum klik Kirim/Batal, lanjutkan rekam
     recognition.onend = () => {
       if (interimTranscript.value) {
         finalTranscript.value = `${finalTranscript.value} ${interimTranscript.value}`.trim()
@@ -255,6 +268,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   manualStop = true
+  speechSessionId += 1
   stopTimer()
   if (recognition && isRecording.value) {
     try {
@@ -287,7 +301,7 @@ const mulaiRekamVN = () => {
   }
 }
 
-// 2. Batal Rekam VN (Hapus rekaman)
+// 2. Batal Rekam VN
 const batalRekamVN = () => {
   manualStop = true
   isRecording.value = false
@@ -301,7 +315,7 @@ const batalRekamVN = () => {
   }
 }
 
-// 3. Selesai Rekam & Pindahkan ke Kolom Ketik (jika ingin diedit dulu)
+// 3. Selesai Rekam & Pindahkan ke Kolom Ketik
 const selesaiDanEditVN = () => {
   const hasilTeks = liveSpeechText.value
   manualStop = true
@@ -324,7 +338,7 @@ const selesaiDanEditVN = () => {
   interimTranscript.value = ''
 }
 
-// 4. Langsung Kirim VN saat selesai bicara (seperti tombol Send VN WhatsApp)
+// 4. Langsung Kirim VN
 const kirimVN = async () => {
   const hasilTeks = liveSpeechText.value
   manualStop = true
@@ -347,6 +361,45 @@ const kirimVN = async () => {
   await kirimPesan(hasilTeks)
 }
 
+// Pilih suara Indonesia jika tersedia, atau fallback ke suara default sistem agar tetap bersuara
+const pilihSuaraTTS = () => {
+  const voices = availableVoices.value.length
+    ? availableVoices.value
+    : window.speechSynthesis.getVoices()
+
+  if (!voices.length) return null
+
+  const indoVoice = voices.find(
+    (v) =>
+      v.lang.toLowerCase().startsWith('id') ||
+      v.name.toLowerCase().includes('indonesia')
+  )
+  if (indoVoice) return indoVoice
+
+  return voices.find((v) => v.default) || voices[0]
+}
+
+// Pecah teks panjang menjadi potongan kalimat pendek agar Chrome tidak macet
+const pecahTeksJadiKalimat = (plainText) => {
+  const rawParts = plainText.match(/[^.!?\n]+[.!?\n]*/g) || [plainText]
+  const chunks = []
+  let buffer = ''
+
+  for (const part of rawParts) {
+    const cleanPart = part.trim()
+    if (!cleanPart) continue
+
+    if ((buffer + ' ' + cleanPart).trim().length <= 170) {
+      buffer = (buffer + ' ' + cleanPart).trim()
+    } else {
+      if (buffer) chunks.push(buffer)
+      buffer = cleanPart
+    }
+  }
+  if (buffer) chunks.push(buffer)
+  return chunks
+}
+
 // Text-to-Speech untuk membacakan jawaban AI
 const bacakanTeks = (markdownText, index) => {
   if (!('speechSynthesis' in window)) {
@@ -354,30 +407,65 @@ const bacakanTeks = (markdownText, index) => {
     return
   }
 
+  speechSessionId += 1
+  const currentSession = speechSessionId
+  window.speechSynthesis.cancel()
+
   if (speakingIndex.value === index) {
-    window.speechSynthesis.cancel()
     speakingIndex.value = null
     return
   }
 
-  window.speechSynthesis.cancel()
+  voiceNotice.value = ''
+
   const plainText = markdownText
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/[#*`>|_-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 
-  const utterance = new SpeechSynthesisUtterance(plainText)
-  utterance.lang = 'id-ID'
-  utterance.rate = 1.0
-  utterance.onend = () => {
-    speakingIndex.value = null
-  }
-  utterance.onerror = () => {
-    speakingIndex.value = null
+  if (!plainText) return
+
+  const chunks = pecahTeksJadiKalimat(plainText)
+  const selectedVoice = pilihSuaraTTS()
+  speakingIndex.value = index
+
+  const putarPotongan = (chunkIdx) => {
+    if (currentSession !== speechSessionId) return
+
+    if (chunkIdx >= chunks.length) {
+      speakingIndex.value = null
+      return
+    }
+
+    const utterance = new SpeechSynthesisUtterance(chunks[chunkIdx])
+    if (selectedVoice) {
+      utterance.voice = selectedVoice
+      utterance.lang = selectedVoice.lang
+    } else {
+      utterance.lang = 'id-ID'
+    }
+    utterance.rate = 1.0
+    utterance.volume = 1.0
+
+    utterance.onend = () => {
+      putarPotongan(chunkIdx + 1)
+    }
+
+    utterance.onerror = (event) => {
+      if (event.error === 'interrupted' || event.error === 'canceled') return
+      console.error('TTS Error:', event.error)
+      if (currentSession === speechSessionId) {
+        speakingIndex.value = null
+        voiceNotice.value = 'Suara tidak dapat diputar. Pastikan volume browser/Windows aktif dan tidak di-mute.'
+      }
+    }
+
+    window.speechSynthesis.speak(utterance)
+    window.speechSynthesis.resume()
   }
 
-  speakingIndex.value = index
-  window.speechSynthesis.speak(utterance)
+  putarPotongan(0)
 }
 
 const formatErrorAi = (rawMsg) => {
@@ -613,7 +701,7 @@ const kirimPesan = async (teksOpsional = null) => {
   font-size: 13.5px;
 }
 
-/* Banner Notice Mikrofon */
+/* Banner Notice Mikrofon & Audio */
 .voice-notice {
   flex-shrink: 0;
   display: flex;
