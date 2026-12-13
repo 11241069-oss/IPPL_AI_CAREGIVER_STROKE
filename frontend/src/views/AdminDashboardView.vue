@@ -8,6 +8,19 @@
         </h1>
         <p>Selamat datang di Panel Kendali. Berikut ringkasan sistem hari ini.</p>
       </div>
+      <button
+        type="button"
+        class="btn"
+        style="background: #e2e8f0; color: #0f172a;"
+        @click="fetchDashboardStats"
+        :disabled="isLoading"
+      >
+        {{ isLoading ? 'Memuat...' : '↻ Refresh Data' }}
+      </button>
+    </div>
+
+    <div v-if="errorMsg" class="error-banner">
+      {{ errorMsg }}
     </div>
 
     <!-- Skeleton saat Loading -->
@@ -18,7 +31,7 @@
       </div>
     </div>
 
-    <!-- Statistik -->
+    <!-- Statistik Real-Time dari Database -->
     <div v-else class="stats-grid fade-in-content" style="margin-bottom: 24px;">
       <div class="stat-card">
         <div class="stat-label">Total Caregiver</div>
@@ -41,21 +54,50 @@ import { ref, onMounted } from 'vue'
 
 const adminName = ref(localStorage.getItem('caregiverName') || 'Admin')
 const isLoading = ref(true)
+const errorMsg = ref('')
 const totalCaregivers = ref(0)
 const totalPatients = ref(0)
 const totalLogs = ref(0)
 
-onMounted(() => {
-  setTimeout(() => {
-    totalCaregivers.value = 1
-    totalPatients.value = 2
-    totalLogs.value = 12
+const fetchDashboardStats = async () => {
+  isLoading.value = true
+  errorMsg.value = ''
+  try {
+    const res = await fetch('/api/admin.php?action=stats')
+    const data = await res.json()
+
+    if (res.ok && data.success && data.stats) {
+      totalCaregivers.value = Number(data.stats.total_caregivers) || 0
+      totalPatients.value = Number(data.stats.total_patients) || 0
+      totalLogs.value = Number(data.stats.logs_today) || 0
+    } else {
+      errorMsg.value = data.message || 'Gagal memuat ringkasan data dari database.'
+    }
+  } catch (error) {
+    console.error(error)
+    errorMsg.value = 'Tidak dapat terhubung ke server database.'
+  } finally {
     isLoading.value = false
-  }, 300)
+  }
+}
+
+onMounted(() => {
+  fetchDashboardStats()
 })
 </script>
 
 <style scoped>
+.error-banner {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .skeleton {
   background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
   background-size: 200% 100%;
