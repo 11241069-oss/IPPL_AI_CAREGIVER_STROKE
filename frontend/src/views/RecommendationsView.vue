@@ -12,7 +12,9 @@
       <div ref="chatContainer" class="chat-messages">
         <!-- Balon Chat AI (Sambutan) -->
         <div class="chat-bubble chat-bubble-ai">
-          <div class="ai-label">Caregiver AI</div>
+          <div class="ai-header">
+            <span class="ai-label">Caregiver AI</span>
+          </div>
           <p class="welcome-text">Halo, saya Caregiver AI. Ada yang bisa saya bantu terkait perawatan pasien stroke?</p>
         </div>
 
@@ -27,7 +29,18 @@
             <div class="user-text">{{ msg.content }}</div>
           </template>
           <template v-else>
-            <div class="ai-label">Caregiver AI</div>
+            <div class="ai-header">
+              <span class="ai-label">Caregiver AI</span>
+              <button
+                v-if="isVip"
+                type="button"
+                class="btn-speak"
+                @click="bacakanTeks(msg.content, index)"
+                :title="speakingIndex === index ? 'Hentikan suara' : 'Dengarkan jawaban AI'"
+              >
+                {{ speakingIndex === index ? '⏹️ Stop Suara' : '🔊 Dengarkan' }}
+              </button>
+            </div>
             <div v-html="marked.parse(msg.content)" class="markdown-body"></div>
           </template>
         </div>
@@ -38,34 +51,82 @@
         </div>
       </div>
 
-      <!-- Area Input -->
-      <div class="chat-input-area">
+      <!-- Notifikasi Error / Info Mikrofon -->
+      <div v-if="voiceNotice" class="voice-notice">
+        <span>{{ voiceNotice }}</span>
+        <button type="button" class="voice-notice-close" @click="voiceNotice = ''">✕</button>
+      </div>
+
+      <!-- MODE 1: Bar Rekaman Ala Voice Note WhatsApp -->
+      <div v-if="isRecording" class="vn-recording-bar">
+        <button
+          type="button"
+          class="vn-btn-cancel"
+          @click="batalRekamVN"
+          title="Batalkan rekaman"
+        >
+          🗑️ <span class="hide-xs">Batal</span>
+        </button>
+
+        <div class="vn-status-box">
+          <div class="vn-timer-row">
+            <span class="vn-red-dot"></span>
+            <span class="vn-timer">{{ formattedDuration }}</span>
+            <span class="vn-wave">Merekam suara...</span>
+          </div>
+          <div class="vn-live-preview">
+            {{ liveSpeechText || 'Silakan berbicara, lalu tekan Kirim saat selesai...' }}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="vn-btn-edit"
+          @click="selesaiDanEditVN"
+          title="Selesai rekam & edit teks dulu"
+        >
+          ✏️
+        </button>
+
+        <button
+          type="button"
+          class="vn-btn-send"
+          @click="kirimVN"
+          title="Kirim Voice Note"
+        >
+          Kirim ➤
+        </button>
+      </div>
+
+      <!-- MODE 2: Bar Input Chat Normal -->
+      <div v-else class="chat-input-area">
         <input
+          ref="inputRef"
           type="text"
           class="chat-input"
           v-model="userInput"
-          @keyup.enter="kirimPesan"
+          @keyup.enter="kirimPesan()"
           placeholder="Ketik pertanyaan medis di sini..."
         />
 
-        <!-- Tombol Mikrofon (Hanya untuk VIP) -->
+        <!-- Tombol Rekam VN (Hanya untuk VIP) -->
         <button
           v-if="isVip"
           type="button"
           class="btn btn-voice"
-          :class="{ listening: isListening }"
-          @click="toggleVoice"
-          title="Voice Chat (VIP)"
+          @click="mulaiRekamVN"
+          :disabled="isLoading"
+          title="Rekam Voice Note (VIP)"
         >
-          <span class="voice-icon">{{ isListening ? '⏹️' : '🎙️' }}</span>
-          <span class="voice-text">{{ isListening ? 'Stop' : 'Voice' }}</span>
+          <span class="voice-icon">🎙️</span>
+          <span class="voice-text">VN</span>
         </button>
 
         <button
           type="button"
           class="btn btn-primary btn-send"
-          @click="kirimPesan"
-          :disabled="isLoading"
+          @click="kirimPesan()"
+          :disabled="isLoading || !userInput.trim()"
         >
           {{ isLoading ? '...' : 'Kirim' }}
         </button>
@@ -75,19 +136,38 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { marked } from 'marked'
 
 const userInput = ref('')
 const isLoading = ref(false)
 const chatHistory = ref([])
 const chatContainer = ref(null)
+const inputRef = ref(null)
 const isVip = ref(false)
 const userName = ref(localStorage.getItem('caregiverName') || '')
 
-// State buat Voice
-const isListening = ref(false)
+// State Voice Note (VN) ala WhatsApp
+const isRecording = ref(false)
+const finalTranscript = ref('')
+const interimTranscript = ref('')
+const recordingSeconds = ref(0)
+const voiceNotice = ref('')
+const speakingIndex = ref(null)
+
 let recognition = null
+let timerInterval = null
+let manualStop = false
+
+const liveSpeechText = computed(() => {
+  return `${finalTranscript.value} ${interimTranscript.value}`.trim()
+})
+
+const formattedDuration = computed(() => {
+  const mins = Math.floor(recordingSeconds.value / 60)
+  const secs = recordingSeconds.value % 60
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`
+})
 
 const scrollToBottom = async () => {
   await nextTick()
@@ -96,7 +176,21 @@ const scrollToBottom = async () => {
   }
 }
 
-// Cek status VIP pas halaman dibuka
+const startTimer = () => {
+  stopTimer()
+  recordingSeconds.value = 0
+  timerInterval = setInterval(() => {
+    recordingSeconds.value += 1
+  }, 1000)
+}
+
+const stopTimer = () => {
+  if (timerInterval) {
+    clearInterval(timerInterval)
+    timerInterval = null
+  }
+}
+
 onMounted(async () => {
   try {
     const res = await fetch('/api/vip.php', {
@@ -112,54 +206,197 @@ onMounted(async () => {
     console.error(error)
   }
 
-  // Setup Web Speech API
+  // Setup Web Speech API dengan continuous = true agar tidak putus saat jeda bicara
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     recognition = new SpeechRecognition()
     recognition.lang = 'id-ID'
-    recognition.continuous = false
-    recognition.interimResults = false
+    recognition.continuous = true
+    recognition.interimResults = true
 
     recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript
-      userInput.value = transcript
-      isListening.value = false
-      kirimPesan()
+      let interim = ''
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0].transcript
+        if (event.results[i].isFinal) {
+          finalTranscript.value = `${finalTranscript.value} ${piece}`.trim()
+        } else {
+          interim += piece
+        }
+      }
+      interimTranscript.value = interim.trim()
     }
 
     recognition.onerror = (event) => {
       console.error('Speech recognition error:', event.error)
-      isListening.value = false
-      alert('Gagal mendengar suara. Pastikan mikrofon aktif.')
+      if (event.error === 'not-allowed') {
+        manualStop = true
+        isRecording.value = false
+        stopTimer()
+        voiceNotice.value = 'Izin mikrofon ditolak browser. Aktifkan izin mikrofon di ikon gembok address bar.'
+      }
     }
 
+    // Jika browser HP menghentikan engine otomatis saat hening lama padahal user belum klik Kirim/Batal, lanjutkan rekam
     recognition.onend = () => {
-      isListening.value = false
+      if (interimTranscript.value) {
+        finalTranscript.value = `${finalTranscript.value} ${interimTranscript.value}`.trim()
+        interimTranscript.value = ''
+      }
+
+      if (isRecording.value && !manualStop) {
+        try {
+          recognition.start()
+        } catch (_) {}
+      }
     }
   }
 })
 
-const toggleVoice = () => {
+onBeforeUnmount(() => {
+  manualStop = true
+  stopTimer()
+  if (recognition && isRecording.value) {
+    try {
+      recognition.stop()
+    } catch (_) {}
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+  }
+})
+
+// 1. Mulai Rekam VN
+const mulaiRekamVN = () => {
   if (!recognition) {
-    alert('Browser kamu nggak mendukung fitur Voice Chat. Pakai Chrome atau Edge ya!')
+    voiceNotice.value = 'Browser ini belum mendukung fitur Voice Note. Gunakan Google Chrome atau Microsoft Edge.'
     return
   }
 
-  if (isListening.value) {
-    recognition.stop()
-    isListening.value = false
-  } else {
+  voiceNotice.value = ''
+  finalTranscript.value = ''
+  interimTranscript.value = ''
+  manualStop = false
+  isRecording.value = true
+  startTimer()
+
+  try {
     recognition.start()
-    isListening.value = true
+  } catch (err) {
+    console.error(err)
   }
 }
 
-const kirimPesan = async () => {
-  if (!userInput.value.trim()) return
+// 2. Batal Rekam VN (Hapus rekaman)
+const batalRekamVN = () => {
+  manualStop = true
+  isRecording.value = false
+  stopTimer()
+  finalTranscript.value = ''
+  interimTranscript.value = ''
+  if (recognition) {
+    try {
+      recognition.stop()
+    } catch (_) {}
+  }
+}
 
-  const pesanUser = userInput.value
+// 3. Selesai Rekam & Pindahkan ke Kolom Ketik (jika ingin diedit dulu)
+const selesaiDanEditVN = () => {
+  const hasilTeks = liveSpeechText.value
+  manualStop = true
+  isRecording.value = false
+  stopTimer()
+  if (recognition) {
+    try {
+      recognition.stop()
+    } catch (_) {}
+  }
+
+  if (hasilTeks) {
+    userInput.value = userInput.value ? `${userInput.value} ${hasilTeks}` : hasilTeks
+    nextTick(() => inputRef.value?.focus())
+  } else {
+    voiceNotice.value = 'Tidak ada suara yang tertangkap. Coba bicara lebih dekat ke mikrofon.'
+  }
+
+  finalTranscript.value = ''
+  interimTranscript.value = ''
+}
+
+// 4. Langsung Kirim VN saat selesai bicara (seperti tombol Send VN WhatsApp)
+const kirimVN = async () => {
+  const hasilTeks = liveSpeechText.value
+  manualStop = true
+  isRecording.value = false
+  stopTimer()
+  finalTranscript.value = ''
+  interimTranscript.value = ''
+
+  if (recognition) {
+    try {
+      recognition.stop()
+    } catch (_) {}
+  }
+
+  if (!hasilTeks) {
+    voiceNotice.value = 'Suara belum terdeteksi. Klik VN dan ucapkan pertanyaan sebelum menekan Kirim.'
+    return
+  }
+
+  await kirimPesan(hasilTeks)
+}
+
+// Text-to-Speech untuk membacakan jawaban AI
+const bacakanTeks = (markdownText, index) => {
+  if (!('speechSynthesis' in window)) {
+    voiceNotice.value = 'Browser tidak mendukung pemutaran suara.'
+    return
+  }
+
+  if (speakingIndex.value === index) {
+    window.speechSynthesis.cancel()
+    speakingIndex.value = null
+    return
+  }
+
+  window.speechSynthesis.cancel()
+  const plainText = markdownText
+    .replace(/[#*`>|_-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const utterance = new SpeechSynthesisUtterance(plainText)
+  utterance.lang = 'id-ID'
+  utterance.rate = 1.0
+  utterance.onend = () => {
+    speakingIndex.value = null
+  }
+  utterance.onerror = () => {
+    speakingIndex.value = null
+  }
+
+  speakingIndex.value = index
+  window.speechSynthesis.speak(utterance)
+}
+
+const formatErrorAi = (rawMsg) => {
+  if (!rawMsg) return 'Terjadi kesalahan saat memproses respons AI.'
+  if (rawMsg.toLowerCase().includes('rate limit')) {
+    return '⚠️ **Server AI sedang padat** (batas kuota pesan per menit tercapai). Tunggu sekitar **5 detik**, lalu kirim ulang pertanyaan Anda.'
+  }
+  return rawMsg
+}
+
+const kirimPesan = async (teksOpsional = null) => {
+  const pesanUser = (typeof teksOpsional === 'string' ? teksOpsional : userInput.value).trim()
+  if (!pesanUser || isLoading.value) return
+
   chatHistory.value.push({ role: 'user', content: pesanUser })
-  userInput.value = ''
+  if (typeof teksOpsional !== 'string') {
+    userInput.value = ''
+  }
+  voiceNotice.value = ''
   isLoading.value = true
   await scrollToBottom()
 
@@ -180,12 +417,12 @@ const kirimPesan = async () => {
     } else {
       chatHistory.value.push({
         role: 'ai',
-        content: data.message || data.error || 'Terjadi kesalahan saat memproses respons AI.'
+        content: formatErrorAi(data.message || data.error)
       })
     }
   } catch (error) {
     console.error(error)
-    chatHistory.value.push({ role: 'ai', content: 'Gagal terhubung ke server AI.' })
+    chatHistory.value.push({ role: 'ai', content: 'Gagal terhubung ke server AI. Periksa koneksi internet Anda.' })
   } finally {
     isLoading.value = false
     await scrollToBottom()
@@ -225,7 +462,6 @@ const kirimPesan = async () => {
   gap: 14px;
 }
 
-/* flex-shrink: 0 wajib agar tinggi balon chat tidak pernah terjepit saat isi panjang */
 .chat-bubble {
   flex-shrink: 0;
   height: auto;
@@ -256,13 +492,35 @@ const kirimPesan = async () => {
   border-bottom-right-radius: 4px;
 }
 
+.ai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
 .ai-label {
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-secondary, #2563eb);
-  margin-bottom: 6px;
+}
+
+.btn-speak {
+  background: #eff6ff;
+  color: var(--color-secondary, #2563eb);
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-speak:hover {
+  background: #dbeafe;
 }
 
 .welcome-text {
@@ -355,7 +613,144 @@ const kirimPesan = async () => {
   font-size: 13.5px;
 }
 
-/* Area Input Bawah */
+/* Banner Notice Mikrofon */
+.voice-notice {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #fff1f2;
+  border-top: 1px solid #fecdd3;
+  color: #be123c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.voice-notice-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+/* Bar Rekaman Voice Note WhatsApp */
+.vn-recording-bar {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  background: #eff6ff;
+  border-top: 1px solid #bfdbfe;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.vn-btn-cancel {
+  background: #ffe4e6;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vn-btn-cancel:hover {
+  background: #fecdd3;
+}
+
+.vn-status-box {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 7px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vn-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e11d48;
+}
+
+.vn-red-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e11d48;
+  animation: pulseDot 1s infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.vn-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.vn-wave {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.vn-live-preview {
+  font-size: 13px;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-btn-edit {
+  background: #ffffff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vn-btn-edit:hover {
+  background: #dbeafe;
+}
+
+.vn-btn-send {
+  background: #059669;
+  color: #ffffff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vn-btn-send:hover {
+  background: #047857;
+}
+
+/* Area Input Bawah Normal */
 .chat-input-area {
   flex-shrink: 0;
   padding: 12px 14px;
@@ -391,7 +786,7 @@ const kirimPesan = async () => {
   border: 1px solid #bfdbfe;
   padding: 10px 14px;
   border-radius: 10px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
   display: inline-flex;
@@ -400,10 +795,8 @@ const kirimPesan = async () => {
   cursor: pointer;
 }
 
-.btn-voice.listening {
-  background: var(--color-danger, #e11d48);
-  color: #ffffff;
-  border-color: var(--color-danger, #e11d48);
+.btn-voice:hover {
+  background: #bfdbfe;
 }
 
 .btn-send {
@@ -413,6 +806,11 @@ const kirimPesan = async () => {
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
+}
+
+.btn-send:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Penyesuaian Khusus Layar HP (<= 640px) */
@@ -504,7 +902,8 @@ const kirimPesan = async () => {
     font-size: 12.5px;
   }
 
-  .chat-input-area {
+  .chat-input-area,
+  .vn-recording-bar {
     padding: 10px;
     gap: 6px;
   }
@@ -514,7 +913,8 @@ const kirimPesan = async () => {
     font-size: 13.5px;
   }
 
-  .voice-text {
+  .voice-text,
+  .hide-xs {
     display: none;
   }
 
@@ -522,9 +922,15 @@ const kirimPesan = async () => {
     padding: 9px 11px;
   }
 
-  .btn-send {
-    padding: 9px 14px;
-    font-size: 13.5px;
+  .btn-send,
+  .vn-btn-send {
+    padding: 9px 13px;
+    font-size: 13px;
+  }
+
+  .vn-btn-cancel,
+  .vn-btn-edit {
+    padding: 9px 10px;
   }
 }
 </style>
